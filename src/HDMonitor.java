@@ -6,7 +6,7 @@ import java.util.prefs.Preferences;
 
 public class HDMonitor {
 
-    private static String diskPath = "C:\\";
+    private static String diskPath = "C:/";
     private static int autoRefreshInterval; // minuti
     private static double warningThreshold; // percentuale
     private static boolean thresholdInMB;
@@ -26,7 +26,7 @@ public class HDMonitor {
         startMonitoring();
 
         // Crea tray icon
-        SwingUtilities.invokeLater(() -> createTrayIcon());
+        SwingUtilities.invokeLater(HDMonitor::createTrayIcon);
     }
 
     private static void startMonitoring() {
@@ -59,22 +59,19 @@ public class HDMonitor {
             }
 
             long used = total - disk.getFreeSpace();
-
             double thresholdBytes;
-            long usedVal;
 
             if (thresholdInMB) {
                 thresholdBytes = warningThreshold * 1024 * 1024;
-                usedVal = used;
             } else {
                 thresholdBytes = total * warningThreshold / 100.0;
-                usedVal = used;
             }
+
 
 
             boolean isCritical = !thresholdInMB && ((total - used) * 100.0 / total) <= CRITICAL_THRESHOLD;
 
-            if (usedVal >= thresholdBytes) {
+            if (used >= thresholdBytes) {
                 showTrayNotification("Spazio insufficiente su disco " + diskPath + "!");
                 Toolkit.getDefaultToolkit().beep();
 
@@ -127,7 +124,7 @@ public class HDMonitor {
         try {
             SystemTray.getSystemTray().add(trayIcon);
         } catch (AWTException e) {
-            e.printStackTrace();
+            System.err.println("Errore nel monitoraggio: " + e.getMessage());
         }
     }
 
@@ -192,9 +189,23 @@ public class HDMonitor {
         //Salva impostazioni
         btnSave.addActionListener(e -> {
             try {
-                autoRefreshInterval = Integer.parseInt(fieldInterval.getText());
-                warningThreshold = Double.parseDouble(fieldThreshold.getText());
+
                 thresholdInMB = checkMB.isSelected();
+                diskPath = (String) comboBoxDisk.getSelectedItem();
+
+                //Controlli logici sugli input
+                if (!fieldInterval.getText().matches("^[1-9]\\d{0,2}$")) {
+                    throw new IllegalArgumentException("La FREQUENZA deve essere un intero positivo con max 3 cifre");
+                }
+                autoRefreshInterval = Integer.parseInt(fieldInterval.getText());
+
+                if (!fieldThreshold.getText().matches("^([1-9]\\d{0,3}|0)(\\.\\d{1,2})?$")) {
+                    throw new IllegalArgumentException("La SOGLIA deve essere un numero positivo con max 4 cifre e due decimali");
+                }
+                if (!thresholdInMB && Double.parseDouble(fieldThreshold.getText()) > 100){
+                    throw new IllegalArgumentException("La percentuale non puo' superare il 100%");
+                }
+                warningThreshold = Double.parseDouble(fieldThreshold.getText());
 
                 prefs.putInt("autoRefreshInterval", autoRefreshInterval);
                 prefs.putDouble("warningThreshold", warningThreshold);
@@ -203,8 +214,8 @@ public class HDMonitor {
 
                 JOptionPane.showMessageDialog(frame, "Impostazioni salvate!");
                 frame.dispose();
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(frame, "Valori non validi!", "Errore", JOptionPane.ERROR_MESSAGE);
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(frame, ex.getMessage(), "Errore", JOptionPane.ERROR_MESSAGE);
             }
         });
 

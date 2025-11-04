@@ -28,3 +28,12 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+# IntelliJ IDEA project files
+.idea/
+
+# Compiled class files
+*.class
+
+# Windows system file
+desktop.ini
